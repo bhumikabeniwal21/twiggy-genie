@@ -600,7 +600,13 @@ chatRouter.post(
       ? await loadAuthenticatedOrderHistoryContext(userId, profile, {
           personalizationEnabled,
           maxCandidates: 6,
-        }).catch(() => null)
+        }).catch((err: unknown) => {
+          console.error(
+            '[chat] /stream order history load failed:',
+            err instanceof Error ? err.message : 'unknown',
+          );
+          return null;
+        })
       : null;
 
     try {
@@ -760,7 +766,13 @@ chatRouter.post(
         ? await loadAuthenticatedOrderHistoryContext(userId, profile, {
             personalizationEnabled,
             maxCandidates: 6,
-          }).catch(() => null)
+          }).catch((err: unknown) => {
+            console.error(
+              '[chat] /message order history load failed:',
+              err instanceof Error ? err.message : 'unknown',
+            );
+            return null;
+          })
         : null;
 
       const result = await runGenieAgentTurn({

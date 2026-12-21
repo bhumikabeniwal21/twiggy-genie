@@ -45,35 +45,49 @@ export async function loadAuthenticatedOrderHistoryContext(
   const prisma = getPrismaClient();
   const personalizationEnabled = options?.personalizationEnabled ?? true;
 
-  const [rawSoloOrders, rawGroupOrders] = await Promise.all([
-    prisma.order.findMany({
-      where: {
-        userId,
-        groupOrder: null,
-      },
-      include: {
-        restaurant: {
-          select: {
-            id: true,
-            name: true,
-            city: true,
-            cuisines: true,
-          },
-        },
-        items: {
-          select: {
-            dishId: true,
-            dishNameSnapshot: true,
-            quantity: true,
-            unitPrice: true,
-            lineTotal: true,
-          },
+  const rawSoloOrders = await prisma.order.findMany({
+    where: {
+      userId,
+      groupOrder: null,
+    },
+    include: {
+      restaurant: {
+        select: {
+          id: true,
+          name: true,
+          city: true,
+          cuisines: true,
         },
       },
-      orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
-      take: 50,
-    }),
-    prisma.groupOrder.findMany({
+      items: {
+        select: {
+          dishId: true,
+          dishNameSnapshot: true,
+          quantity: true,
+          unitPrice: true,
+          lineTotal: true,
+        },
+      },
+    },
+    orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
+    take: 100,
+  });
+
+  let rawGroupOrders: Awaited<
+    ReturnType<
+      typeof prisma.groupOrder.findMany<{
+        include: {
+          restaurant: { select: { id: true; name: true; city: true; cuisines: true } };
+          placedOrder: {
+            select: { id: true; orderNumber: true; status: true; placedAt: true; deliveredAt: true };
+          };
+          items: { include: { dish: { select: { name: true } } } };
+        };
+      }>
+    >
+  > = [];
+  try {
+    rawGroupOrders = await prisma.groupOrder.findMany({
       where: {
         status: 'PLACED',
         placedOrderId: { not: null },
@@ -112,8 +126,13 @@ export async function loadAuthenticatedOrderHistoryContext(
       },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: 30,
-    }),
-  ]);
+    });
+  } catch (err: unknown) {
+    console.error(
+      '[orderHistory] Group order history lookup failed; continuing with solo orders:',
+      err instanceof Error ? err.message : 'unknown',
+    );
+  }
 
   const historicalOrders: HistoricalOrderInput[] = rawSoloOrders.map((o) => ({
     id: o.id,

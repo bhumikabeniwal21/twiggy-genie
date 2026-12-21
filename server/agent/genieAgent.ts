@@ -1243,6 +1243,16 @@ export async function runGenieAgentTurn(input: GenieAgentRunInput): Promise<Geni
     let ineligibleReorderNote: string | null = null;
     let ineligibleReorderPrefix: string | null = null;
 
+    if (historyIntent !== 'NONE' && !orderHistory) {
+      const reply = hindi
+        ? 'Abhi aapki saved order history retrieve karne mein temporary issue aa gaya. Kripya **Past orders** tab check karein ya thodi der baad dobara try karein.'
+        : 'I couldn\'t retrieve your saved order history right now due to a temporary lookup error. Please check the **Past orders** tab or try again in a moment.';
+      input.emit({ type: 'text_delta', text: reply });
+      const metrics: AgentTurnMetrics = { model, latencyMs: Date.now() - startedAt, iterations: 0, toolCalls: 0, usage: null };
+      input.emit({ type: 'done', sessionId: input.sessionId, reply, state: toClientSafeAgentState(workingState), metrics });
+      return { reply, nextState: workingState, toolTrace, metrics, placedOrder: null };
+    }
+
     if (orderHistory && historyIntent !== 'NONE') {
       if (historyIntent === 'PREFERENCE_RECOMMENDATION' && !personalizationEnabled) {
         const reply = hindi
