@@ -575,3 +575,50 @@ export function sanitizeToolResultForModel(
     : 'Present the restaurant, itemized quantities, total payable amount, delivery info, and ETA, and ask the user to explicitly confirm before placing.';
   return clone;
 }
+
+export type OrderHistoryIntent =
+  | 'LAST_ORDER_RECALL'
+  | 'REORDER_LAST_MEAL'
+  | 'PREFERENCE_RECOMMENDATION'
+  | 'NONE';
+
+const HINDI_HINGLISH_RE =
+  /[\u0900-\u097F]|\b(mera|mere|meri|pichla|pichle|pichli|mangwaya|mangaya|mangwa|wahi|chahiye|dobara|phir\s+se|fir\s+se|kya|kiya|hisaab|hisab|batao|bataiye|dikhao|bata|kar\s+do|karo|pasand|khana)\b/i;
+
+export function isHindiOrHinglish(text: string): boolean {
+  return HINDI_HINGLISH_RE.test(text);
+}
+
+const REORDER_LAST_MEAL_RE =
+  /\b(?:reorder|re-order|order\s+again|repeat)\b.{0,40}\b(?:last|previous|past|earlier|same)\b|\b(?:recommend|suggest|give|get|want|order|have)\b.{0,30}\b(?:previous|last|same)\s+(?:meal|order|dish|dishes|food|thing)\s*(?:again)?\b|\bsame\s+(?:meal|order|thing)\s+(?:as\s+last\s+time|again)\b|\bjo\s+(?:last\s+time|pichli?\s+baar|pehle)\s+(?:mangwaya|mangaya|order\s+kiya)\s+tha\s+wahi\b|\bpichl[aei]\s+(?:order|meal|khana)\s+(?:phir\s+se|fir\s+se|dobara|again)\b|\bwahi\s+(?:wala|order|meal|khana)\s*(?:chahiye|mangwa|order|dobara|phir\s+se)\b|\blast\s+time\s+wala\s+(?:chahiye|order|mangwa)\b|जो\s*(?:पिछली\s*बार|लास्ट\s*टाइम|पहले)\s*(?:मंगवाया|ऑर्डर\s*किया)\s*था\s*वही|पिछला\s*ऑर्डर\s*(?:फिर\s*से|दोबारा)|वही\s*(?:वाला|ऑर्डर|खाना)\s*(?:चाहिए|दोबारा|फिर\s*से)/i;
+
+const LAST_ORDER_RECALL_RE =
+  /\bwhat\s+(?:did|was)\s+(?:i|my)\s+(?:order|last\s+order|previous\s+order|last\s+meal|previous\s+meal)\b|\b(?:tell|show|remind)\s+me\s+(?:about\s+)?my\s+(?:last|previous)\s+(?:order|meal)\b|\bwhat\s+was\s+in\s+my\s+(?:last|previous)\s+order\b|\bmy\s+(?:last|previous)\s+(?:delivered\s+)?order\b|\b(?:mera|mere|meri)\s+(?:pichl[aei]|last)\s+(?:order|meal|khana)\s*(?:kya\s+tha|batao|bataiye|dikhao)\b|\b(?:last\s+time|pichli?\s+baar)\s+(?:maine\s+)?kya\s+(?:order|mangwaya|mangaya)\s+(?:kiya\s+)?tha\b|(?:मेरा|मेरे)\s*(?:पिछला|पिछले)\s*ऑर्डर\s*(?:क्या\s*था|बताओ|बताइए|दिखाओ)|पिछली\s*बार\s*(?:मैंने\s*)?क्या\s*(?:ऑर्डर|मंगवाया)\s*था/i;
+
+const PREFERENCE_RECOMMENDATION_RE =
+  /\b(?:recommend|suggest|pick|find)\b.{0,45}\b(?:based\s+on|from|using)\b.{0,25}\b(?:previous|past|last|history|delivered|my\s+orders?)\b|\bbased\s+on\s+my\s+(?:order\s+history|previous\s+orders?|past\s+orders?|favorites?|preferences?)\b|\bwhat\s+do\s+i\s+(?:usually|normally)\s+(?:order|like|eat)\b|\b(?:mere|mera)\s+(?:pichle|past|previous)\s+orders?\s+ke\s+(?:hisaab|hisab|basis)\s+se\b|\b(?:order\s+history|pasand)\s+ke\s+(?:hisaab|hisab)\s+se\s+(?:kuch\s+)?(?:suggest|recommend|batao)\b|मेरे\s*पिछले\s*ऑर्डर(?:्स)?\s*के\s*हिसाब\s*से/i;
+
+/**
+ * Classifies explicit conversational order-history, reorder, and history-based
+ * recommendation intents. Returns 'NONE' for normal searches, cart edits,
+ * order cancellation, and confirmation replies.
+ */
+export function classifyOrderHistoryIntent(text: string): OrderHistoryIntent {
+  const cleaned = text.trim();
+  if (!cleaned) return 'NONE';
+  // Never intercept explicit cancellation / tracking of an in-flight order
+  if (/\bcancel\b|रद्द|कैंसिल/i.test(cleaned)) {
+    return 'NONE';
+  }
+  if (REORDER_LAST_MEAL_RE.test(cleaned)) {
+    return 'REORDER_LAST_MEAL';
+  }
+  if (LAST_ORDER_RECALL_RE.test(cleaned)) {
+    return 'LAST_ORDER_RECALL';
+  }
+  if (PREFERENCE_RECOMMENDATION_RE.test(cleaned)) {
+    return 'PREFERENCE_RECOMMENDATION';
+  }
+  return 'NONE';
+}
+

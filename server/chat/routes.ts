@@ -18,6 +18,7 @@ import {
   toClientSafeAgentState,
   type ConversationAgentState,
 } from '../agent/stateMachine.ts';
+import { loadAuthenticatedOrderHistoryContext } from '../recommendations/orderHistoryService.ts';
 import type { UserProfileRecord } from '../types/domain.ts';
 
 export const chatRouter = Router();
@@ -47,6 +48,7 @@ const chatTurnSchema = z
     sessionId: z.string().trim().min(1).max(128).optional(),
     prompt: z.string().trim().min(1, 'Enter a message to send.').max(2000).optional(),
     action: chatActionSchema.optional(),
+    personalizationEnabled: z.boolean().optional(),
   })
   .strict()
   .refine((data) => Boolean(data.prompt || data.action), {
@@ -593,6 +595,14 @@ chatRouter.post(
     };
     res.on('close', onClose);
 
+    const personalizationEnabled = parsed.data.personalizationEnabled ?? true;
+    const orderHistoryResult = !parsed.data.action
+      ? await loadAuthenticatedOrderHistoryContext(userId, profile, {
+          personalizationEnabled,
+          maxCandidates: 6,
+        }).catch(() => null)
+      : null;
+
     try {
       const result = await runGenieAgentTurn({
         sessionId: session.id,
@@ -604,6 +614,8 @@ chatRouter.post(
         history: session.history,
         agentState: session.agentState,
         latestOrder,
+        orderHistory: orderHistoryResult?.context ?? null,
+        personalizationEnabled,
         signal: abortController.signal,
         emit: (event) => writeSseEvent(res, event),
       });
@@ -743,6 +755,14 @@ chatRouter.post(
         });
       }
 
+      const personalizationEnabled = parsed.data.personalizationEnabled ?? true;
+      const orderHistoryResult = !parsed.data.action
+        ? await loadAuthenticatedOrderHistoryContext(userId, profile, {
+            personalizationEnabled,
+            maxCandidates: 6,
+          }).catch(() => null)
+        : null;
+
       const result = await runGenieAgentTurn({
         sessionId: session.id,
         userId,
@@ -753,6 +773,8 @@ chatRouter.post(
         history: session.history,
         agentState: session.agentState,
         latestOrder,
+        orderHistory: orderHistoryResult?.context ?? null,
+        personalizationEnabled,
         emit: () => {},
       });
 

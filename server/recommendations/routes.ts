@@ -2,13 +2,11 @@ import { Router, type Response } from 'express';
 import { getPrismaClient } from '../db/client.ts';
 import { extractBearerToken, requireAuth, type AuthenticatedRequest } from '../auth/middleware.ts';
 import { verifyAccessToken } from '../auth/jwt.ts';
-import { calculateDeliveryEta } from '../eta/etaService.ts';
 import { normalizeCity } from '../profiles/validation.ts';
 import { searchRestaurants, type RestaurantSummaryDto } from '../restaurants/service.ts';
 import { env } from '../config/env.ts';
 import type {
   DietaryPreference,
-  OrderStatus,
   SpiceLevel,
   UserProfileRecord,
 } from '../types/domain.ts';
@@ -17,11 +15,7 @@ import {
   resolveMealSlot,
   sanitizeTimezone,
 } from './timeOfDay.ts';
-import {
-  deriveUserPreferences,
-  type HistoricalOrderInput,
-  type LiveCatalogDishSnapshot,
-} from './preferenceEngine.ts';
+import { loadAuthenticatedOrderHistoryContext } from './orderHistoryService.ts';
 import { getWeatherForCity } from '../weather/weatherService.ts';
 
 export const recommendationsRouter = Router();
@@ -311,111 +305,14 @@ recommendationsRouter.get(
         return;
       }
 
-      const prisma = getPrismaClient();
-      const rawOrders = await prisma.order.findMany({
-        where: { userId: req.userId! },
-        include: {
-          restaurant: {
-            select: {
-              id: true,
-              name: true,
-              city: true,
-              cuisines: true,
-            },
-          },
-          items: {
-            select: {
-              dishId: true,
-              dishNameSnapshot: true,
-              quantity: true,
-              unitPrice: true,
-              lineTotal: true,
-            },
-          },
+      const { derived: summary } = await loadAuthenticatedOrderHistoryContext(
+        req.userId!,
+        loaded.profile,
+        {
+          personalizationEnabled: true,
+          maxCandidates: 6,
         },
-        orderBy: { placedAt: 'desc' },
-        take: 50,
-      });
-
-      const historicalOrders: HistoricalOrderInput[] = rawOrders.map((o) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        userId: o.userId,
-        status: o.status as OrderStatus,
-        total: o.total,
-        placedAt: o.placedAt,
-        deliveredAt: o.deliveredAt,
-        restaurantId: o.restaurant.id,
-        restaurantName: o.restaurant.name,
-        restaurantCity: o.restaurant.city,
-        restaurantCuisines: o.restaurant.cuisines,
-        items: o.items,
-      }));
-
-      const deliveredDishIds = Array.from(
-        new Set(
-          historicalOrders
-            .filter((o) => o.status === 'DELIVERED')
-            .flatMap((o) => o.items.map((i) => i.dishId)),
-        ),
       );
-
-      const liveCatalog = new Map<string, LiveCatalogDishSnapshot>();
-      if (deliveredDishIds.length > 0) {
-        const liveDishes = await prisma.dish.findMany({
-          where: { id: { in: deliveredDishIds } },
-          include: {
-            restaurant: {
-              select: {
-                id: true,
-                name: true,
-                city: true,
-                isOpen: true,
-                rating: true,
-                latitude: true,
-                longitude: true,
-              },
-            },
-          },
-        });
-
-        for (const d of liveDishes) {
-          const eta = calculateDeliveryEta({
-            restaurantLat: d.restaurant.latitude != null ? Number(d.restaurant.latitude) : null,
-            restaurantLng: d.restaurant.longitude != null ? Number(d.restaurant.longitude) : null,
-            userCity: loaded.profile.city,
-            userLat: loaded.profile.latitude,
-            userLng: loaded.profile.longitude,
-            prepTimeMinutes: d.prepTimeMinutes,
-          });
-          liveCatalog.set(d.id, {
-            id: d.id,
-            restaurantId: d.restaurant.id,
-            restaurantName: d.restaurant.name,
-            restaurantCity: d.restaurant.city,
-            restaurantIsOpen: d.restaurant.isOpen,
-            restaurantRating: Number(d.restaurant.rating),
-            name: d.name,
-            cuisine: d.cuisine,
-            dietaryType: d.dietaryType as DietaryPreference,
-            jainCompatible: d.jainCompatible,
-            spiceLevel: d.spiceLevel as SpiceLevel,
-            allergens: d.allergens,
-            price: d.price,
-            rating: Number(d.rating),
-            isAvailable: d.isAvailable,
-            etaMinutes: eta.totalEtaMinutes,
-          });
-        }
-      }
-
-      const summary = deriveUserPreferences({
-        ownerUserId: req.userId!,
-        orders: historicalOrders,
-        profile: loaded.profile,
-        liveCatalog,
-        maxCandidates: 6,
-      });
 
       res.json({
         enabled: true,

@@ -141,10 +141,18 @@ export async function deleteChatSession(sessionId: string) {
   );
 }
 
-export async function sendChatPrompt(prompt: string, sessionId?: string) {
+export async function sendChatPrompt(
+  prompt: string,
+  sessionId?: string,
+  personalizationEnabled?: boolean,
+) {
   return apiRequest<{ reply: string; sessionId: string }>('/api/chat/message', {
     method: 'POST',
-    body: JSON.stringify({ prompt, sessionId }),
+    body: JSON.stringify({
+      prompt,
+      sessionId,
+      ...(personalizationEnabled !== undefined ? { personalizationEnabled } : {}),
+    }),
   });
 }
 
@@ -153,7 +161,12 @@ export async function sendChatPrompt(prompt: string, sessionId?: string) {
  * stays strictly in the Authorization header and AbortController supports Stop.
  */
 export async function streamChatTurn(
-  payload: { sessionId?: string; prompt?: string; action?: ChatActionType },
+  payload: {
+    sessionId?: string;
+    prompt?: string;
+    action?: ChatActionType;
+    personalizationEnabled?: boolean;
+  },
   onEvent: (event: AgentStreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<{ ok: boolean; errorCode?: string; errorMessage?: string }> {

@@ -350,6 +350,7 @@ export default function App() {
         ...(activeSessionId ? { sessionId: activeSessionId } : {}),
         ...(payload.prompt ? { prompt: payload.prompt } : {}),
         ...(payload.action ? { action: payload.action } : {}),
+        personalizationEnabled,
       },
       (event) => {
         switch (event.type) {
