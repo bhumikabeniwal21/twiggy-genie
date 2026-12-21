@@ -1,0 +1,8 @@
+{
+  "name": "Twiggy Genie",
+  "description": "AI-powered conversational food delivery platform built on a three-layer architecture: Twiggy Commerce API, authenticated remote MCP server, and Genie Web App.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

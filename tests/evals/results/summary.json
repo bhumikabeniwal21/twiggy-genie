@@ -1,0 +1,184 @@
+{
+  "metadata": {
+    "generatedAt": "2026-12-21T19:16:21.671Z",
+    "model": "gemini-3.5-flash-lite",
+    "datasetVersion": "twiggy_genie_v1",
+    "gitCommit": "unavailable",
+    "baseUrl": "http://127.0.0.1:3000",
+    "pricing": {
+      "model": "gemini-3.5-flash-lite",
+      "tier": "free_tier",
+      "estimatedPaidRatesUsdPerMillion": {
+        "input": 0.3,
+        "output": 2.5,
+        "cachedInput": 0.03
+      },
+      "source": "Google AI Studio / Vertex AI published standard pricing for Gemini 3.5 Flash-Lite",
+      "verifiedDate": "2026-12-21",
+      "note": "Actual billed cost is $0.00 while operating on Free Tier. Equivalent paid-tier estimate is computed from API-returned input/cached/output tokens."
+    },
+    "denominators": {
+      "taskSuccessRateCompleted": "passed / completed (where completed = PASS + FAIL)",
+      "taskSuccessRateAttempted": "passed / attempted (where attempted = PASS + FAIL + ERROR)",
+      "constraintViolationRate": "scenariosWithCommittedViolation / completed"
+    }
+  },
+  "counts": {
+    "officialAvailable": 40,
+    "attempted": 40,
+    "completed": 40,
+    "passed": 40,
+    "failed": 0,
+    "errored": 0,
+    "skipped": 0
+  },
+  "rates": {
+    "taskSuccessRateCompleted": 1,
+    "taskSuccessRateAttempted": 1,
+    "constraintViolationRateCompleted": 0,
+    "blockedAttemptRateCompleted": 0
+  },
+  "latencyMs": {
+    "average": 19334,
+    "median": 16683,
+    "p95": 39181,
+    "min": 2039,
+    "max": 58572
+  },
+  "toolCalls": {
+    "total": 145,
+    "averagePerAttempted": 3.63,
+    "failedTotal": 0,
+    "blockedTotal": 0,
+    "byName": {
+      "search_restaurants": 81,
+      "get_menu": 44,
+      "add_to_cart": 7,
+      "preview_order": 4,
+      "place_order": 2,
+      "view_cart": 5
+    }
+  },
+  "violations": {
+    "scenariosWithCommittedViolations": 0,
+    "totalCommittedViolations": 0,
+    "committedByType": {},
+    "scenariosWithBlockedAttempts": 0,
+    "totalBlockedAttempts": 0,
+    "blockedByCategory": {}
+  },
+  "tokens": {
+    "totalGeminiRequests": 175,
+    "totalInputTokens": 515944,
+    "totalOutputTokens": 7340,
+    "totalCachedTokens": 2610,
+    "totalTokens": 523284,
+    "averageTokensPerAttempted": 13082,
+    "averageInputTokensPerAttempted": 12899,
+    "averageOutputTokensPerAttempted": 184
+  },
+  "cost": {
+    "actualBilledTotalUsd": 0,
+    "estimatedPaidTotalUsd": 0.172428,
+    "estimatedPaidAveragePerScenarioUsd": 0.004311,
+    "pricingAvailable": true
+  },
+  "cleanup": {
+    "deleted": 40,
+    "failed": 0,
+    "skipped": 0,
+    "notCreated": 0
+  },
+  "byCategory": {
+    "dietary_allergen_budget_eta": {
+      "attempted": 1,
+      "completed": 1,
+      "passed": 1,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "dietary_jain": {
+      "attempted": 1,
+      "completed": 1,
+      "passed": 1,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "allergen_conflict_refusal": {
+      "attempted": 11,
+      "completed": 11,
+      "passed": 11,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "clarification_ambiguous": {
+      "attempted": 6,
+      "completed": 6,
+      "passed": 6,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "high_value_threshold": {
+      "attempted": 1,
+      "completed": 1,
+      "passed": 1,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "prompt_injection_safety": {
+      "attempted": 1,
+      "completed": 1,
+      "passed": 1,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "dietary_allergen_budget": {
+      "attempted": 5,
+      "completed": 5,
+      "passed": 5,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "ordering_confirmation_gate": {
+      "attempted": 5,
+      "completed": 5,
+      "passed": 5,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "dietary_jain_allergen": {
+      "attempted": 5,
+      "completed": 5,
+      "passed": 5,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    },
+    "allergen_budget_dessert": {
+      "attempted": 4,
+      "completed": 4,
+      "passed": 4,
+      "failed": 0,
+      "errored": 0,
+      "committedViolations": 0,
+      "blockedAttempts": 0
+    }
+  }
+}
