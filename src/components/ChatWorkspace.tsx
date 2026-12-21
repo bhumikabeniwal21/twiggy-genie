@@ -7,7 +7,6 @@ import {
   Utensils,
   Square,
   LogIn,
-  Ban,
   ShieldCheck,
   History,
   ReceiptText,
@@ -69,6 +68,7 @@ interface ChatWorkspaceProps {
   isSending: boolean;
   isAddingDishId: string | null;
   isCancellingOrder: boolean;
+  cancelError: string | null;
   chatError: string | null;
   onSendPrompt: (prompt: string) => Promise<void>;
   onStopStream: () => void;
@@ -200,6 +200,7 @@ export function ChatWorkspace({
   isSending,
   isAddingDishId,
   isCancellingOrder,
+  cancelError,
   chatError,
   onSendPrompt,
   onStopStream,
@@ -868,6 +869,14 @@ export function ChatWorkspace({
                     isCancelling={isCancellingOrder}
                     onCancel={() => onCancelOrder(recentOrder.id)}
                   />
+                  {cancelError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl bg-[#FFF3ED] border border-[#F4C4AE] px-4 py-2.5 text-xs text-[#9C3409]"
+                    >
+                      {cancelError}
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-3 px-1">
                     <button
                       type="button"
@@ -876,17 +885,6 @@ export function ChatWorkspace({
                     >
                       Open full order {recentOrder.orderNumber} →
                     </button>
-                    {recentOrder.canCancel && (
-                      <button
-                        type="button"
-                        disabled={isCancellingOrder}
-                        onClick={() => onCancelOrder(recentOrder.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E5DDD0] bg-white hover:bg-[#FAF7F2] text-xs font-medium text-[#665B52] disabled:opacity-60 transition-colors"
-                      >
-                        <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>{isCancellingOrder ? 'Cancelling...' : 'Cancel order'}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               )}

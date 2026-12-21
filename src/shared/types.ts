@@ -246,6 +246,7 @@ export type AgentStreamEvent =
       message: string;
     }
   | { type: 'order_placed'; order: OrderDto }
+  | { type: 'order_updated'; order: OrderDto }
   | {
       type: 'done';
       sessionId: string;

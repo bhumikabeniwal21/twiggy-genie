@@ -356,9 +356,10 @@ export async function fetchOrderApi(orderId: string) {
 }
 
 export async function cancelOrderApi(orderId: string, reason?: string) {
+  const trimmedReason = reason?.trim();
   return apiRequest<{ order: OrderDto }>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
     method: 'POST',
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify(trimmedReason ? { reason: trimmedReason } : {}),
   });
 }
 

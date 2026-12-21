@@ -17,11 +17,13 @@ interface OrdersViewProps {
   isPlacingOrder: boolean;
   isCancellingId: string | null;
   orderError: string | null;
+  cancelError: string | null;
   onOpenAuth: () => void;
   onOpenBrowse: () => void;
   onConfirmOrder: (payload: { confirmationId: string; highValueAckToken?: string }) => void;
   onDismissPreview: () => void;
   onCancelOrder: (orderId: string) => void;
+  onClearCancelError: () => void;
   onOrderStatusEvent: (event: OrderStatusEvent) => void;
 }
 
@@ -36,11 +38,13 @@ export function OrdersView({
   isPlacingOrder,
   isCancellingId,
   orderError,
+  cancelError,
   onOpenAuth,
   onOpenBrowse,
   onConfirmOrder,
   onDismissPreview,
   onCancelOrder,
+  onClearCancelError,
   onOrderStatusEvent,
 }: OrdersViewProps) {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(orders[0]?.id ?? null);
@@ -186,7 +190,10 @@ export function OrdersView({
                   <button
                     key={order.id}
                     type="button"
-                    onClick={() => setSelectedOrderId(order.id)}
+                    onClick={() => {
+                      onClearCancelError();
+                      setSelectedOrderId(order.id);
+                    }}
                     className={`w-full text-left rounded-2xl border p-4 transition-colors ${
                       selected
                         ? 'bg-white border-[#E05314]'
@@ -229,9 +236,12 @@ export function OrdersView({
                   streamMessage={streamNotice}
                 />
 
-                {orderError && !pendingPreview && (
-                  <div className="rounded-xl bg-[#FFF3ED] border border-[#F4C4AE] px-4 py-2.5 text-xs text-[#9C3409]">
-                    {orderError}
+                {(cancelError || (orderError && !pendingPreview)) && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-[#FFF3ED] border border-[#F4C4AE] px-4 py-2.5 text-xs text-[#9C3409]"
+                  >
+                    {cancelError ?? orderError}
                   </div>
                 )}
 

@@ -118,6 +118,38 @@ async function loadUserProfileForAgent(userId: string): Promise<UserProfileRecor
   };
 }
 
+async function loadLatestUserOrderForAgent(userId: string): Promise<{
+  id: string;
+  orderNumber: string;
+  status: string;
+  canCancel: boolean;
+} | null> {
+  const prisma = getPrismaClient();
+  // Prefer the most recent active (non-terminal) order; fall back to latest overall
+  const active = await prisma.order.findFirst({
+    where: {
+      userId,
+      status: { in: ['PLACED', 'ACCEPTED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY'] },
+    },
+    orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, orderNumber: true, status: true },
+  });
+  const latest =
+    active ??
+    (await prisma.order.findFirst({
+      where: { userId },
+      orderBy: [{ placedAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, orderNumber: true, status: true },
+    }));
+  if (!latest) return null;
+  return {
+    id: latest.id,
+    orderNumber: latest.orderNumber,
+    status: latest.status,
+    canCancel: latest.status === 'PLACED' || latest.status === 'ACCEPTED',
+  };
+}
+
 function toJsonValue(value: unknown): Prisma.InputJsonValue {
   return value as Prisma.InputJsonValue;
 }
@@ -480,14 +512,16 @@ chatRouter.post(
     let profile: UserProfileRecord | null = null;
     let resolvedSession: Awaited<ReturnType<typeof resolveOrCreateSession>> | null = null;
 
+    let latestOrder: Awaited<ReturnType<typeof loadLatestUserOrderForAgent>> = null;
     try {
-      [profile, resolvedSession] = await Promise.all([
+      [profile, resolvedSession, latestOrder] = await Promise.all([
         loadUserProfileForAgent(userId),
         resolveOrCreateSession({
           userId,
           sessionId: parsed.data.sessionId,
           prompt: parsed.data.prompt,
         }),
+        loadLatestUserOrderForAgent(userId),
       ]);
     } catch (err: unknown) {
       console.error('[chat] /stream setup error:', err instanceof Error ? err.message : 'unknown');
@@ -569,6 +603,7 @@ chatRouter.post(
         action: parsed.data.action,
         history: session.history,
         agentState: session.agentState,
+        latestOrder,
         signal: abortController.signal,
         emit: (event) => writeSseEvent(res, event),
       });
@@ -666,13 +701,14 @@ chatRouter.post(
 
     const userId = req.userId!;
     try {
-      const [profile, resolvedSession] = await Promise.all([
+      const [profile, resolvedSession, latestOrder] = await Promise.all([
         loadUserProfileForAgent(userId),
         resolveOrCreateSession({
           userId,
           sessionId: parsed.data.sessionId,
           prompt: parsed.data.prompt,
         }),
+        loadLatestUserOrderForAgent(userId),
       ]);
 
       if (!profile) {
@@ -716,6 +752,7 @@ chatRouter.post(
         action: parsed.data.action,
         history: session.history,
         agentState: session.agentState,
+        latestOrder,
         emit: () => {},
       });
 

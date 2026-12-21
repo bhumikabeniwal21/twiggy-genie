@@ -761,10 +761,16 @@ export async function cancelUserOrder(
   reason?: string,
 ): Promise<OrderDto> {
   const prisma = getPrismaClient();
-  const existing = await prisma.order.findUnique({
-    where: { id: orderId },
-    select: { id: true, userId: true, status: true, orderNumber: true },
-  });
+  const identifier = orderId.trim();
+  const existing =
+    (await prisma.order.findUnique({
+      where: { id: identifier },
+      include: orderInclude,
+    })) ??
+    (await prisma.order.findUnique({
+      where: { orderNumber: identifier },
+      include: orderInclude,
+    }));
   if (!existing) {
     throw new CommerceError(404, 'NOT_FOUND', 'Order not found.');
   }
@@ -774,10 +780,18 @@ export async function cancelUserOrder(
 
   const currentStatus = existing.status as OrderStatus;
   if (!canCancelOrder(currentStatus)) {
+    const serialized = serializeOrder(existing);
     throw new CommerceError(
       409,
       'INVALID_STATE',
-      `Order cannot be cancelled once it is ${currentStatus}. Cancellation is only allowed in PLACED or ACCEPTED status.`,
+      currentStatus === 'CANCELLED'
+        ? `Order ${existing.orderNumber} is already cancelled.`
+        : `Order cannot be cancelled once it is ${currentStatus}. Cancellation is only allowed in PLACED or ACCEPTED status.`,
+      {
+        currentStatus,
+        canCancel: false,
+        order: serialized,
+      },
     );
   }
 
@@ -787,7 +801,7 @@ export async function cancelUserOrder(
   // Atomic conditional update prevents racing with the simulator transitioning to PREPARING
   const updated = await prisma.order.updateMany({
     where: {
-      id: orderId,
+      id: existing.id,
       userId,
       status: { in: ['PLACED', 'ACCEPTED'] },
     },
@@ -800,16 +814,28 @@ export async function cancelUserOrder(
   });
 
   if (updated.count !== 1) {
-    const latest = await prisma.order.findUnique({ where: { id: orderId }, select: { status: true } });
+    const latest = await prisma.order.findUnique({
+      where: { id: existing.id },
+      include: orderInclude,
+    });
+    const latestStatus = (latest?.status as OrderStatus | undefined) ?? undefined;
+    const latestSerialized = latest ? serializeOrder(latest) : undefined;
     throw new CommerceError(
       409,
       'INVALID_STATE',
-      `Order cannot be cancelled because its status changed to ${latest?.status ?? 'a non-cancellable state'}.`,
+      latestStatus === 'CANCELLED'
+        ? `Order ${existing.orderNumber} was already cancelled.`
+        : `Order cannot be cancelled because its status changed to ${latestStatus ?? 'a non-cancellable state'}.`,
+      {
+        ...(latestStatus ? { currentStatus: latestStatus } : {}),
+        canCancel: false,
+        ...(latestSerialized ? { order: latestSerialized } : {}),
+      },
     );
   }
 
   emitOrderStatusEvent({
-    orderId,
+    orderId: existing.id,
     orderNumber: existing.orderNumber,
     userId,
     status: 'CANCELLED',
@@ -819,5 +845,5 @@ export async function cancelUserOrder(
     canCancel: false,
   });
 
-  return trackUserOrder(userId, orderId);
+  return trackUserOrder(userId, existing.id);
 }

@@ -18,6 +18,7 @@ import {
   fetchChatSession,
   fetchChatSessions,
   fetchHealth,
+  fetchOrderApi,
   fetchOrders,
   fetchPersonalizedRecommendations,
   fetchTimeOfDayRecommendations,
@@ -99,8 +100,10 @@ export default function App() {
   const [addingDishId, setAddingDishId] = useState<string | null>(null);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const cancellingOrderRef = useRef<string | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   // Bonus features: time-of-day picks, weather-aware picks & per-user past-order preference memory
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDayRecommendationsResponse | null>(null);
@@ -196,6 +199,7 @@ export default function App() {
     setPersonalizationEnabled(loadPersonalizationEnabled(session.user.id));
     setCartError(null);
     setOrderError(null);
+    setCancelError(null);
     setChatError(null);
     setPendingPreview(null);
     setSwitchPrompt(null);
@@ -221,6 +225,7 @@ export default function App() {
     setSwitchPrompt(null);
     setCartError(null);
     setOrderError(null);
+    setCancelError(null);
     setChatError(null);
     setChatSessions([]);
     setActiveSessionId(null);
@@ -415,6 +420,14 @@ export default function App() {
               ...prev.filter((o) => o.id !== event.order.id),
             ]);
             void syncCommerceData();
+            break;
+          case 'order_updated':
+            setOrders((prev) => {
+              const exists = prev.some((o) => o.id === event.order.id);
+              if (!exists) return [event.order, ...prev];
+              return prev.map((o) => (o.id === event.order.id ? event.order : o));
+            });
+            setCancelError(null);
             break;
           case 'done':
             setActiveSessionId(event.sessionId);
@@ -728,26 +741,66 @@ export default function App() {
   };
 
   const handleCancelOrder = async (orderId: string) => {
+    if (cancellingOrderRef.current) {
+      return;
+    }
+    cancellingOrderRef.current = orderId;
+    setCancelError(null);
     setOrderError(null);
     setCancellingOrderId(orderId);
+
     const result = await cancelOrderApi(orderId, 'Cancelled by customer in web app');
+    cancellingOrderRef.current = null;
     setCancellingOrderId(null);
 
     if (result.ok && result.data) {
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? result.data!.order : o)));
-    } else {
-      setOrderError(
-        result.status === 401
-          ? 'Your session expired. Please sign in again to cancel this order.'
-          : result.error?.message ?? 'Could not cancel order.',
-      );
+      const updatedOrder = result.data.order;
+      setOrders((prev) => prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)));
+      if (turns.length > 0 && agentState?.recentOrderId === updatedOrder.id) {
+        setTurns((prev) => [
+          ...prev,
+          {
+            id: `cancel-${Date.now()}`,
+            role: 'assistant',
+            content: `Order **${updatedOrder.orderNumber}** has been cancelled.`,
+            timestamp: formatNow(),
+          },
+        ]);
+      }
+      return;
     }
+
+    const details = result.error?.details as { order?: OrderDto } | undefined;
+    if (details?.order) {
+      const latestOrder = details.order;
+      setOrders((prev) => prev.map((o) => (o.id === latestOrder.id ? latestOrder : o)));
+    } else if (result.status !== 401 && result.status !== 0) {
+      const refreshed = await fetchOrderApi(orderId);
+      if (refreshed.ok && refreshed.data?.order) {
+        const latestOrder = refreshed.data.order;
+        setOrders((prev) => prev.map((o) => (o.id === latestOrder.id ? latestOrder : o)));
+      }
+    }
+
+    const message =
+      result.status === 401
+        ? 'Your session expired. Please sign in again to cancel this order.'
+        : result.error?.message ?? 'Could not cancel order. Please refresh and check its status.';
+    setCancelError(message);
   };
 
   const handleOrderStatusEvent = (event: OrderStatusEvent) => {
     setOrders((prev) =>
       prev.map((order) => {
         if (order.id !== event.orderId) return order;
+        // Prevent out-of-order non-terminal SSE events from overwriting terminal state
+        if (
+          (order.status === 'CANCELLED' || order.status === 'DELIVERED') &&
+          event.status !== 'CANCELLED' &&
+          event.status !== 'DELIVERED'
+        ) {
+          return order;
+        }
         const timestamps = { ...order.timestamps };
         if (event.status === 'ACCEPTED') timestamps.acceptedAt = event.timestamp;
         if (event.status === 'PREPARING') timestamps.preparingAt = event.timestamp;
@@ -869,6 +922,7 @@ export default function App() {
               isSending={isSending}
               isAddingDishId={addingDishId}
               isCancellingOrder={Boolean(recentChatOrder && cancellingOrderId === recentChatOrder.id)}
+              cancelError={cancelError}
               chatError={chatError}
               onSendPrompt={handleSendPrompt}
               onStopStream={handleStopStream}
@@ -913,11 +967,13 @@ export default function App() {
               isPlacingOrder={placingOrder}
               isCancellingId={cancellingOrderId}
               orderError={orderError}
+              cancelError={cancelError}
               onOpenAuth={() => setActiveView('auth')}
               onOpenBrowse={() => setActiveView('browse')}
               onConfirmOrder={(payload) => void handleConfirmOrder(payload)}
               onDismissPreview={() => setPendingPreview(null)}
               onCancelOrder={(orderId) => void handleCancelOrder(orderId)}
+              onClearCancelError={() => setCancelError(null)}
               onOrderStatusEvent={handleOrderStatusEvent}
             />
           )}
