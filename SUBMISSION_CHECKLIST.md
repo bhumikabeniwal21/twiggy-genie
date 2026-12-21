@@ -47,8 +47,10 @@ Last updated: **Phase 10C (Production Deployment Preparation & Security Audit)**
 - [ ] Confirm hackathon rules permit committing `data/raw/twiggy_genie_v1/` (and `data/twiggy_genie_v1.zip`) before pushing to a **public** GitHub repository; add `data/` to `.gitignore` if redistribution is disallowed.
 - [ ] Decide whether to generate/commit `package-lock.json` (`npm install --package-lock-only --legacy-peer-deps`) alongside `bun.lock`.
 - [ ] Create the public GitHub repository and push (commands in [DEPLOYMENT.md](./DEPLOYMENT.md#7-publishing-to-github-manual-commands)), then add the repo URL to `README.md`.
-- [ ] Publish/deploy the app with `DATABASE_URL`, `JWT_SECRET`, and `GEMINI_API_KEY` set in secret manager (do not enable paid billing unless approved).
+- [x] Publish/deploy the app with `DATABASE_URL`, `JWT_SECRET`, and `GEMINI_API_KEY` set in secret manager (**https://twiggy-genie-1.ai.studio**).
+- [x] Run `npm run mcp:smoke -- --base-url https://twiggy-genie-1.ai.studio` (**ALL CHECKS PASSED**; unauth probes `401`, `GET`/`DELETE /mcp` `405`, evil `Origin` `403`, weather `200`, synthetic users deleted).
+- [x] Record the verified public App URL (`https://twiggy-genie-1.ai.studio`) and public MCP URL (`https://twiggy-genie-1.ai.studio/mcp`) in `README.md`.
+- [ ] Sync updated docs and `server/health/routes.ts` (`phase-10c-production`) to your existing GitHub repository via the AI Studio GitHub panel (and re-publish once if you want the updated health label live).
+- [ ] Run a manual **MCP Inspector** GUI check against `https://twiggy-genie-1.ai.studio/mcp` (not executed in this headless container).
 - [ ] Reconcile `0006_group_orders` in `_prisma_migrations` from a local/CI terminal with `DATABASE_URL` exported (exact read-only verification steps in [DEPLOYMENT.md](./DEPLOYMENT.md#4-safe-database-migration-reconciliation-0006_group_orders)).
-- [ ] Run `npm run mcp:smoke -- --base-url <PUBLIC_URL>` and verify MCP Inspector against `<PUBLIC_URL>/mcp`.
-- [ ] Record the verified public App URL and public MCP URL in `README.md`.
 - [ ] Run a quick manual browser mic test for Phase 10A voice ordering (cannot be tested in headless sandbox).

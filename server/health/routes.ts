@@ -12,7 +12,7 @@ healthRouter.get('/', async (_req, res) => {
 
   res.status(statusCode).json({
     service: 'twiggy-genie',
-    phase: 'phase-7-genie-agent',
+    phase: 'phase-10c-production',
     database: {
       configured: db.configured,
       connected: db.connected,

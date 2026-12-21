@@ -11,9 +11,10 @@ AI-powered conversational food delivery application structured as three distinct
 
 | Quick Links | |
 | --- | --- |
-| **Live Demo URL** | *Pending final public publish (set after deploying)* |
-| **Public MCP URL** | *`<PUBLIC_URL>/mcp` (pending final public publish)* |
-| **GitHub Repository** | *Pending manual push — see [DEPLOYMENT.md](./DEPLOYMENT.md#7-publishing-to-github-manual-commands)* |
+| **Live Demo URL** | https://twiggy-genie-1.ai.studio |
+| **Public MCP URL** | https://twiggy-genie-1.ai.studio/mcp |
+| **Health Check** | https://twiggy-genie-1.ai.studio/api/health |
+| **GitHub Repository** | *Sync via AI Studio GitHub panel — see [DEPLOYMENT.md](./DEPLOYMENT.md#7-publishing-to-github-manual-commands)* |
 | **Docs** | [ARCHITECTURE.md](./ARCHITECTURE.md) · [SECURITY.md](./SECURITY.md) · [DEPLOYMENT.md](./DEPLOYMENT.md) · [SUBMISSION_CHECKLIST.md](./SUBMISSION_CHECKLIST.md) |
 
 ## Tech Stack
@@ -484,8 +485,13 @@ Preserves the existing `gemini-3.5-flash-lite` agent, 8 MCP tool names, `POST /a
   - `npm run mcp:smoke -- --base-url http://127.0.0.1:3000` — **ALL CHECKS PASSED**
   - `GET /mcp` & `DELETE /mcp` → **`405`**; evil `Origin` → **`403`**; malformed JSON → **`400 VALIDATION_ERROR`**; security headers verified.
   - Direct-Prisma CLI suites (`test:auth`, `test:commerce`, `test:security`, `test:mcp`) require `DATABASE_URL` inside the CLI shell (not injected by AI Studio); earlier verified totals remain intact (`13/13`, `18/18`, `36/36`, `22/22`).
-- **Guides added**: [DEPLOYMENT.md](./DEPLOYMENT.md) (hosting, migration reconciliation for `0006_group_orders`, GitHub push commands, costs) and [SUBMISSION_CHECKLIST.md](./SUBMISSION_CHECKLIST.md).
-- **External deployment / GitHub status**: No public GitHub repo or new external deployment was created automatically from this sandbox. Public MCP verification against your deployed HTTPS URL remains pending until publish.
+- **External production verification (`https://twiggy-genie-1.ai.studio`) — PASSED**:
+  - `npm run mcp:smoke -- --base-url https://twiggy-genie-1.ai.studio` — **ALL CHECKS PASSED** (HTTP `200` `/api/health`, `120/3,000/6`, JWT ready, `401` on missing/invalid Bearer, `POST /api/eval/token`, official MCP SDK connected & listed exact **8** tools, `search_restaurants` `R031` → `get_menu` `D0753` → `add_to_cart` → `view_cart` → `preview_order` → `place_order` → `track_order` `PLACED` → `cancel_order` `CANCELLED` → `DELETE /api/eval/session` cleaned up).
+  - Unauthenticated HTTPS probes: `/api/cart`, `/api/orders`, `/api/profile`, `/api/groups`, `POST /mcp` (missing & bad Bearer), and `GET /mcp` all returned **`401`**.
+  - Authenticated HTTPS transport probes: `GET /mcp` → **`405`**, `DELETE /mcp` → **`405`**, untrusted `Origin` → **`403`**, invalid `confirmationId` on `POST /api/orders/place` → **`400`**, live `GET /api/recommendations/weather` → **`200`** (`weatherAvailable: true`, `source: "open-meteo"`, 4 open safe dishes); synthetic probe user cleaned up (`200 deleted: true`).
+  - Note: Interactive **MCP Inspector GUI** was **not** executed from this headless container; use the Streamable HTTP instructions below with `https://twiggy-genie-1.ai.studio/mcp`.
+  - Updated `server/health/routes.ts` metadata label from `phase-7-genie-agent` to `phase-10c-production` (re-publish to reflect the updated label on the live URL).
+  - GitHub sync is triggered manually via the AI Studio GitHub panel because this container has no `.git` remote credentials.
 
 ## Required Environment Variables & External Services
 
